@@ -1,5 +1,6 @@
 {
 const CFG=window.HUNTLOG_CONFIG||{};
+const APP_VERSION='2026-12-12.3';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const PAL=['#ff6a13','#2b59ff','#19b34a','#b832d8','#e3b505','#0aa3a3','#e0306f','#7a5c3a'];
@@ -207,7 +208,7 @@ async function ensureMap(){
   map.touchZoomRotate.disableRotation();map.addControl(new mapboxgl.NavigationControl({showCompass:false}),'top-right');
   map.on('style.load',()=>{if(lastGeo)applyGeo(lastGeo,false);});
   map.on('error',e=>{const m=String((e&&e.error&&(e.error.message||e.error.status))||'');
-    if(e&&e.sourceId){const st=e.error&&e.error.status;map._srcErr=(map._srcErr||0)+1;if(map._srcErr===1||map._srcErr%20===0)$('#mapMsg').textContent='Some map imagery didn\'t load ('+(st?'error '+st:m.slice(0,80))+'). Your tracks are unaffected.';}if(/\b401\b|Unauthorized/i.test(m)){try{localStorage.removeItem('hl_mbt');}catch(_){}}if(!map._blank&&!(e&&e.sourceId)&&/style|token|401|403|Unauthorized|Forbidden|Failed to fetch/i.test(m)){map._blank=true;map.setStyle(BLANK);$('#mapMsg').textContent='Map imagery isn\'t loading right now, so only the tracks are shown.';}});
+    if(e&&e.sourceId){const st=e.error&&e.error.status;map._srcErr=(map._srcErr||0)+1;if(map._srcErr===1||map._srcErr%20===0)$('#mapMsg').textContent='Some map imagery didn\'t load ('+(st?'error '+st:m.slice(0,80))+', source '+e.sourceId+', app '+APP_VERSION+'). Your tracks are unaffected.';}if(/\b401\b|Unauthorized/i.test(m)){try{localStorage.removeItem('hl_mbt');}catch(_){}}if(!map._blank&&!(e&&e.sourceId)&&/style|token|401|403|Unauthorized|Forbidden|Failed to fetch/i.test(m)){map._blank=true;map.setStyle(BLANK);$('#mapMsg').textContent='Map imagery isn\'t loading right now, so only the tracks are shown.';}});
   return map;
 }
 function applyGeo(g,fit){
@@ -421,7 +422,7 @@ const WF=[['wCov','Coverage weight','%'],['wRange','Range weight','%'],['wWind',
 const OF=[['smoothSec','Distance smoothing','seconds between samples; higher trims GPS jitter'],['matchWindowSec','Event match window','seconds a logged point can be from a flagged stop'],['handlerName','Your track name','as it appears in the GPX']];
 const numIn=(k,v)=>`<input id="s_${k}" type="number" inputmode="decimal" step="any" value="${esc(v)}">`;
 function renderSettings(){const S=st.settings;const rows=a=>a.map(([k,l,s])=>`<label for="s_${k}">${esc(l)}<span>${esc(s)}</span></label>${k==='handlerName'?`<input id="s_${k}" value="${esc(S[k])}">`:numIn(k,S[k])}`).join('');
-  $('#acctEmail').textContent=userEmail?'Signed in as '+userEmail:'';
+  $('#acctEmail').textContent=(userEmail?'Signed in as '+userEmail+' · ':'')+'App version '+APP_VERSION;
   $('#setPoint').innerHTML=rows(PF)+`<label for="s_req">Only when you're still moving<span>A dog standing still while you've stopped is usually waiting, not pointing</span></label><select id="s_req"><option value="1" ${S.requireHandlerMoving?'selected':''}>Yes</option><option value="0" ${S.requireHandlerMoving?'':'selected'}>No</option></select>`;
   $('#setCov').innerHTML=rows(CF);
   $('#setBands').innerHTML=BF.map(([l,a,b])=>`<label>${l}<span>yards from you</span></label><div class="row" style="flex-wrap:nowrap;gap:6px">${numIn(a,S[a])}<span>–</span>${numIn(b,S[b])}</div>`).join('');
