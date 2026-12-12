@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hunt Log</title>
+<meta name="description" content="Bird dog GPS hunt log: import collar tracks, log points in the field, and track each dog's performance over time.">
+<meta name="theme-color" content="#2e3a1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hunt Log">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="vendor/mapbox-gl.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10140c);--panel:light-dark(#f2f4ec,#1a2015);--line:light-dark(#d9ddcf,#2c3424);--ink:light-dark(#1b2113,#e9eddf);--mute:light-dark(#5d6650,#a3ad94);--olive:light-dark(#2e3a1f,#24301a);--blaze:#ff6a13;--good:light-dark(#1d8a3c,#47c56a);--bad:light-dark(#c3311b,#ff7a5c);--neutral:light-dark(#6b7280,#9ca3af)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{font-family:'Barlow Condensed',Barlow,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:0 16px;background:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blaze);outline-offset:2px}
+input,select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:6px 10px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}.mute{color:var(--mute)}.small{font-size:14px}.scroll{overflow-x:auto}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.grow{flex:1}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:9em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<style>
+header{background:var(--olive);color:#f3f5ea;padding-top:env(safe-area-inset-top)}
+header .wrap{display:flex;align-items:center;gap:12px;min-height:64px}
+header h1{font-size:34px;letter-spacing:.5px}header h1 b{color:var(--blaze)}
+#sync{margin-left:auto;font-size:14px;padding:4px 10px;border-radius:99px;background:rgba(255,255,255,.12)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;background:var(--olive);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+nav a{color:#cfd6bf;text-decoration:none;text-align:center;padding:12px 4px 14px;font:600 17px 'Barlow Condensed',sans-serif;letter-spacing:.5px}
+nav a.on{color:#fff;box-shadow:inset 0 4px 0 var(--blaze)}
+@media(min-width:900px){nav{position:sticky;top:0;bottom:auto}body{padding-bottom:0}}
+body.out nav{display:none}
+section.view{display:none;padding:18px 0 28px}section.view.on{display:block}
+.sec-h{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:14px}.sec-h h2{font-size:38px}
+</style>
+<header><div class="wrap"><h1>Hunt <b>Log</b></h1><span id="sync">Starting…</span></div></header>
+<nav id="nav"><a href="#log" data-v="log">Field log</a><a href="#hunts" data-v="hunts">Hunts</a><a href="#trends" data-v="trends">Trends</a><a href="#settings" data-v="settings">Settings</a></nav>
+
+<style>
+#clock{font:700 clamp(40px,12vw,64px)/1 'Barlow Condensed',sans-serif;letter-spacing:1px;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:2px solid var(--line);background:var(--bg);border-radius:99px;min-height:48px;padding:0 18px;font-size:18px;display:inline-flex;align-items:center;gap:8px}
+.chip i{width:14px;height:14px;border-radius:50%;display:inline-block}
+.chip.on{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.evgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.evbtn{min-height:84px;font:700 24px 'Barlow Condensed',sans-serif;letter-spacing:.3px;border-radius:14px;color:#fff}
+.evbtn.good{background:var(--good)}.evbtn.bad{background:var(--bad)}.evbtn.neutral{background:var(--neutral)}
+.evbtn:active{transform:scale(.97)}
+.feed{margin-top:18px;border-top:1px solid var(--line)}
+.feed div{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.tag{font-size:13px;font-weight:600;padding:2px 8px;border-radius:6px;color:#fff}
+.tag.good{background:var(--good)}.tag.bad{background:var(--bad)}.tag.neutral{background:var(--neutral)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:90vw}
+#toast.on{opacity:1}
+</style>
+<style>
+#v-login .card{max-width:420px;margin:24px auto;background:var(--panel);border-radius:16px;padding:22px}
+#v-login h2{font-size:40px;margin-bottom:6px}#v-login label{display:block;font-weight:600;margin:12px 0 4px}#v-login input{width:100%}
+#v-login .row button{flex:1}#loginMsg{min-height:22px;margin-top:10px}
+.banner{background:var(--panel);border-left:6px solid var(--blaze);border-radius:10px;padding:10px 14px;margin:12px 0;font-size:15px}
+</style>
+<section class="view" id="v-login"><div class="wrap"><div class="card">
+  <h2>Sign in</h2><p class="mute" style="margin-top:0">Your hunts, dogs and logged events are private to your account.</p>
+  <form id="loginForm"><label for="lgEmail">Email</label><input id="lgEmail" type="email" autocomplete="email" required>
+  <label for="lgPass">Password</label><input id="lgPass" type="password" autocomplete="current-password" minlength="8" required>
+  <div class="row" style="margin-top:16px"><button type="submit" class="primary" id="lgIn">Sign in</button><button type="button" id="lgUp">Create account</button></div></form>
+  <button type="button" id="lgForgot" style="background:none;padding:0;margin-top:10px;color:var(--mute);font-weight:500">Forgot password?</button>
+  <div id="loginMsg" class="small"></div>
+</div></div></section>
+<section class="view" id="v-log"><div class="wrap">
+  <div id="installTip" class="banner" style="display:none">To use this with no signal, add it to your home screen: in Safari tap Share, then Add to Home Screen. Open it from that icon in the field.</div>
+  <div class="row"><div id="clock">--:--:--</div><div class="grow mute small" id="logHint">Taps are saved on this phone right away and sync when you're back in range, so this works with no signal.</div></div>
+  <div class="small mute" id="gpsInfo"></div>
+  <h3 style="margin:16px 0 8px;font-size:22px">Dog</h3>
+  <div class="chips" id="logDogs"></div>
+  <div class="evgrid" id="logBtns"></div>
+  <div id="noteBox" class="row" style="display:none;margin-top:10px"><input id="noteTxt" class="grow" placeholder="Note"><button id="noteSave" style="background:var(--blaze);color:#fff">Save note</button></div>
+  <div class="row" style="margin-top:18px"><h3 style="font-size:22px">Today</h3><span class="mute small grow" id="queueInfo"></span><button id="undoBtn">Undo last</button></div>
+  <div class="feed" id="feed"></div>
+</div></section>
+<div id="toast"></div>
+
+<style>
+.hlist{display:grid;gap:10px}
+.hcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:14px 16px;border-radius:12px;background:var(--panel);text-decoration:none;color:inherit;border-left:6px solid var(--blaze)}
+.hcard h3{font-size:24px}.hcard .k{font:700 26px 'Barlow Condensed',sans-serif;text-align:right}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center}
+.primary{background:var(--blaze);color:#fff}
+</style>
+<section class="view" id="v-hunts"><div class="wrap">
+  <div class="sec-h"><h2>Hunts</h2><span class="mute grow" id="huntCount"></span><label class="primary" style="display:inline-flex;align-items:center;border-radius:10px;min-height:44px;padding:0 16px;font-weight:600;cursor:pointer">Import GPX<input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" style="display:none"></label></div>
+  <p class="mute small" style="margin-top:0">In the Dogtra app: History → pick the hunt → Share → GPX → Save to Files. Then tap Import GPX and choose that file.</p>
+  <div class="hlist" id="hlist"></div>
+</div></section>
+
+<style>
+#mapWrap{position:relative;background:var(--panel);border-radius:14px;overflow:hidden}
+#map{display:block;width:100%;height:min(62vh,540px)}
+.legend{z-index:2}.mapboxgl-ctrl-group button{min-height:0}
+#map .trk{fill:none;stroke-width:2.2;vector-effect:non-scaling-stroke;stroke-linejoin:round;opacity:.85}
+#map .hdl{stroke:var(--ink);stroke-dasharray:5 4;stroke-width:2.5}
+#map .grid{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.legend{position:absolute;left:10px;top:10px;display:flex;flex-wrap:wrap;gap:6px}
+.legend span{background:var(--bg);border-radius:6px;padding:2px 8px;font-size:13px;font-weight:600;display:inline-flex;gap:6px;align-items:center}
+.legend i{width:16px;height:4px;border-radius:2px;display:inline-block}
+.mapbtns{position:absolute;right:10px;top:10px;display:grid;gap:6px}.mapbtns button{background:var(--bg);min-width:44px;padding:0}
+.scrub{display:flex;gap:12px;align-items:center;margin:10px 0 4px}.scrub input{flex:1;accent-color:var(--blaze);border:0;padding:0}
+.scrub b{font:700 22px 'Barlow Condensed',sans-serif;min-width:88px}
+.dogs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:14px;margin-top:16px}
+.dog{background:var(--panel);border-radius:14px;padding:16px;border-top:6px solid var(--c)}
+.dog.ex{opacity:.55}
+.dog h3{font-size:30px;display:flex;align-items:center;gap:10px}.dog h3 small{font:600 14px Barlow;color:var(--mute);text-transform:none}
+.kv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.kv div b{display:block;font:700 28px/1.05 'Barlow Condensed',sans-serif}.kv div span{font-size:13px;color:var(--mute)}
+.bands{display:flex;height:22px;border-radius:6px;overflow:hidden;margin:6px 0 2px}
+.bands div{background:var(--c);display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;font-weight:600;overflow:hidden}
+.bandlbl{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;min-height:36px;display:flex;align-items:center}
+.prow{border-bottom:1px solid var(--line);padding:4px 0 8px}.prow.flash{background:color-mix(in srgb,var(--blaze) 18%,transparent);border-radius:8px}
+.prow>button{border-bottom:0!important}
+.lbls{display:flex;flex-wrap:wrap;gap:6px;padding:0 8px}
+.plist .lb{width:auto;display:inline-flex;align-items:center;border-bottom:1px solid var(--line);}.lb{min-height:36px;padding:0 10px;font-size:14px;font-weight:600;border:1px solid var(--line);background:var(--bg);border-radius:99px}
+.lb.on{color:#fff;border-color:transparent}.lb.on.good{background:var(--good)}.lb.on.bad{background:var(--bad)}.lb.on.neutral{background:var(--neutral)}
+.plist{font-size:14px}.plist button{min-height:36px;width:100%;text-align:left;display:flex;gap:10px;padding:0 8px;background:transparent;border-bottom:1px solid var(--line);border-radius:0;font-weight:500}
+.ok{color:var(--good);font-weight:700}.no{color:var(--mute)}
+.panel{background:var(--panel);border-radius:14px;padding:16px;margin-top:16px}
+.panel h3{font-size:24px;margin-bottom:8px}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:8px;margin:12px 0}
+.tiles div{background:var(--panel);border-radius:10px;padding:8px 12px}.tiles b{display:block;font:700 26px/1.1 'Barlow Condensed',sans-serif}.tiles span{font-size:13px;color:var(--mute)}
+.cond{margin:4px 0 10px}.cond label{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.maptools{margin-bottom:8px}.seg{display:inline-flex;border-radius:10px;overflow:hidden;border:1px solid var(--line)}.seg button{border-radius:0;background:var(--bg)}.seg button.on{background:var(--ink);color:var(--bg)}
+.maptools .chip{min-height:40px;font-size:15px;padding:0 12px}
+#map.sat .hdl{stroke:#fff}#map.sat .trk{opacity:1;stroke-width:2.6}#map.sat .grid{display:none}
+#satBox{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;max-width:86%}
+#satBox button{background:var(--blaze);color:#fff;box-shadow:0 4px 18px rgba(0,0,0,.25)}
+#satBox p{background:var(--bg);border-radius:10px;padding:10px 12px;margin:8px 0 0;font-size:14px}
+.score{display:flex;align-items:baseline;gap:10px;margin:10px 0 2px}.score b{font:700 52px/1 'Barlow Condensed',sans-serif;color:var(--c)}.score i{font:700 30px 'Barlow Condensed',sans-serif;font-style:normal}
+.parts{display:grid;gap:4px;margin:6px 0 4px;font-size:14px}.parts div{display:grid;grid-template-columns:90px minmax(0,1fr) 40px;gap:8px;align-items:center}
+.parts .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.parts .bar i{display:block;height:100%;background:var(--c)}
+.dog h4{font:700 20px 'Barlow Condensed',sans-serif;margin:16px 0 4px;padding-top:10px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:baseline}
+.dog h4 span{font:600 13px Barlow;padding:2px 8px;border-radius:99px;background:var(--bg)}
+.pace{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;align-items:end;height:110px;margin:6px 0}
+.pace div{display:flex;flex-direction:column;justify-content:flex-end;height:100%;text-align:center;font-size:13px}
+.pace i{display:block;background:var(--c);border-radius:6px 6px 0 0;opacity:.85}
+.zones{display:flex;height:16px;border-radius:8px;overflow:hidden;margin:6px 0 2px}.zl{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--mute)}.zl i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px}
+#titleIn{font:700 clamp(24px,7vw,34px) 'Barlow Condensed',sans-serif;text-overflow:ellipsis;border:0;background:transparent;padding:0;min-height:40px;width:100%}
+</style>
+<section class="view" id="v-hunt"><div class="wrap">
+  <a href="#hunts" class="mute small" style="text-decoration:none">← All hunts</a>
+  <input id="titleIn" aria-label="Hunt name">
+  <div class="mute" id="hMeta"></div>
+  <div class="tiles" id="hTiles"></div>
+  <div class="row cond"><label>Cover <select id="cCover"></select></label><label>Wind from <select id="cWind"></select></label><label><input id="cMph" type="number" inputmode="decimal" min="0" step="1" style="width:76px" placeholder="mph"> mph</label></div>
+  <div class="row maptools"><div class="seg" id="baseSeg"><button data-base="sat">Satellite</button><button data-base="topo">Topo</button></div><span class="mute small">Coverage</span><div class="chips" id="covChips"></div></div>
+  <div id="mapWrap"><div id="map"></div><div class="legend" id="legend"></div></div>
+  <div class="small mute" id="mapMsg"></div>
+  <div class="scrub"><b id="scrubT">--:--</b><input type="range" id="scrub" aria-label="Replay time"></div>
+  <div class="mute small">Drag to replay. Tap a circle to label that likely point. Filled means a real point, grey means not a point. Diamonds are logged events. Red squares are worked cover.</div>
+  <div class="dogs" id="dogCards"></div>
+  <div class="panel"><h3>Events this hunt</h3><div id="hEvents" class="feed" style="margin-top:0;border:0"></div>
+    <details><summary>Add an event after the fact</summary>
+      <div class="row" style="margin-top:8px"><input type="time" step="1" id="aeTime"><select id="aeDog"></select><select id="aeType"></select><button id="aeAdd" class="primary">Add</button></div></details>
+    <details><summary>Paste events from notes</summary>
+      <p class="small mute">One per line: time, what happened, dog. Example: <code>06:42 point Bear</code>. Words: point, empty, flush, bump, wild, down, retrieve, note.</p>
+      <textarea id="pasteTxt" rows="4" style="width:100%"></textarea><button id="pasteGo" style="margin-top:8px">Add these</button></details>
+  </div>
+  <div class="row" style="margin-top:16px"><span class="mute small" id="tzInfo" style="flex-basis:100%"></span><span class="grow"></span><button id="tzBtn">Change time zone</button><button id="delHunt" style="color:var(--bad)">Delete hunt</button></div>
+</div></section>
+
+<style>
+.tchart{width:100%;height:280px;display:block}
+.ttable{width:100%;border-collapse:collapse;margin-top:14px;font-size:15px}
+.ttable th,.ttable td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right}.ttable th:first-child,.ttable td:first-child{text-align:left}
+.ttable th{font-weight:600;color:var(--mute);font-size:13px}
+</style>
+<section class="view" id="v-trends"><div class="wrap">
+  <div class="sec-h"><h2>Trends</h2></div>
+  <div class="row"><select id="tRange"><option value="season">This season (Aug–Jan)</option><option value="365">Last 12 months</option><option value="all">All hunts</option></select><select id="tMetric"></select></div>
+  <div class="chips" id="tDogs" style="margin-top:10px"></div>
+  <div class="panel"><h3 id="tTitle">Finds per hour</h3><svg class="tchart" id="tChart"></svg><div class="mute small" id="tNote"></div></div>
+  <div class="scroll"><table class="ttable stack" id="tTable"></table></div>
+</div></section>
+
+<style>
+.set{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:10px 16px;align-items:center}
+.set label{font-weight:600}.set label span{display:block;font-weight:400;font-size:14px;color:var(--mute)}
+#setBands{grid-template-columns:minmax(0,1fr) 210px}#setBands input{width:100%;padding:6px 8px;min-width:0}
+.droster{display:grid;gap:10px}
+.drow{display:grid;grid-template-columns:28px minmax(0,1fr) 120px 96px;gap:8px;align-items:center}
+.drow input[type=color]{width:28px;height:28px;padding:0;border:0;min-height:0;background:none}
+@media(max-width:520px){.set{grid-template-columns:minmax(0,1fr) 110px}.drow{grid-template-columns:28px minmax(0,1fr) 110px}.drow .gr{grid-column:2/4}}
+</style>
+<section class="view" id="v-settings"><div class="wrap">
+  <div class="sec-h"><h2>Settings</h2></div>
+  <div class="panel"><h3>Account</h3><div class="row"><span class="grow" id="acctEmail"></span><button id="signOut">Sign out</button></div></div>
+  <div class="panel"><h3>What counts as a likely point</h3>
+    <p class="small mute" style="margin-top:0">Pointing dogs only. A dog stopped this long, inside this small an area, this far out from you, gets flagged. Every hunt recalculates when you save.</p>
+    <div class="set" id="setPoint"></div></div>
+  <div class="panel"><h3>Dogs</h3><p class="small mute" style="margin-top:0">New dogs are added from each GPX as pointers. Flushers are scored on time inside gun range instead of points.</p><div class="droster" id="roster"></div></div>
+  <div class="panel"><h3>Coverage and casts</h3><div class="set" id="setCov"></div></div>
+  <div class="panel"><h3>Range targets for pointers</h3><p class="small mute" style="margin-top:0">The range score counts time inside the band for the hunt's cover type as full credit and time just outside it as half credit. Flushers are scored against their gun range instead.</p><div class="set" id="setBands"></div></div>
+  <div class="panel"><h3>Search score weights</h3><p class="small mute" style="margin-top:0">How much each part counts toward the overall score. Parts with no data, like wind on a hunt where you didn't set it, are left out and the rest are rescaled.</p><div class="set" id="setW"></div></div>
+  <div class="panel"><h3>Analysis</h3><div class="set" id="setOther"></div></div>
+  <div class="row" style="margin-top:16px"><button id="saveSet" class="primary">Save settings</button><button id="resetSet">Restore defaults</button><span class="grow"></span><button id="copyCsv">Copy events as CSV</button></div>
+</div></section>
+
+<style>
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#dlg.on{display:flex}#dlg>div{background:var(--bg);border-radius:16px;padding:20px;max-width:460px;width:100%}
+#dlg h3{font-size:28px;margin-bottom:8px}
+</style>
+<div id="dlg" role="dialog" aria-modal="true"><div><h3 id="dlgT"></h3><div id="dlgB"></div><div class="row" id="dlgBtns" style="margin-top:16px;justify-content:flex-end"></div></div></div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
