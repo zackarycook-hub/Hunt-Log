@@ -191,7 +191,13 @@ async function loadMbToken(){if(mbToken)return mbToken;try{mbToken=localStorage.
   if(!mbToken&&sb&&db&&navigator.onLine){try{const r=await tmo(sb.from('app_config').select('value').eq('key','mapbox_token').maybeSingle(),8000);
     if(r.data&&r.data.value){mbToken=r.data.value;try{localStorage.setItem('hl_mbt',mbToken);}catch(e){}}}catch(e){}}
   return mbToken;}
-function styleFor(b){if(!mbToken||!navigator.onLine)return BLANK;return b==='topo'?'mapbox://styles/mapbox/outdoors-v12':'mapbox://styles/mapbox/satellite-streets-v12';}
+// Satellite comes from the Static Tiles API (styles/v1/mapbox/satellite-v9): Mapbox accounts without a payment method
+// get HTTP 429 from the classic /v4/mapbox.satellite raster tiles that the built-in satellite styles use.
+function satStyle(){return {version:8,sources:{sat:{type:'raster',tileSize:512,maxzoom:22,
+    tiles:['https://api.mapbox.com/styles/v1/mapbox/satellite-v9/tiles/512/{z}/{x}/{y}@2x?access_token='+encodeURIComponent(mbToken)],
+    attribution:'© <a href="https://www.mapbox.com/about/maps/">Mapbox</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © Maxar'}},
+  layers:[{id:'bg',type:'background',paint:{'background-color':'#2a2f22'}},{id:'sat',type:'raster',source:'sat'}]};}
+function styleFor(b){if(!mbToken||!navigator.onLine)return BLANK;return b==='topo'?'mapbox://styles/mapbox/outdoors-v12':satStyle();}
 function loadMapLib(){if(window.mapboxgl)return Promise.resolve();if(!mapLib)mapLib=new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/mapbox-gl.js';s.onload=res;s.onerror=()=>{mapLib=null;rej(new Error('Map library failed to load'));};document.head.appendChild(s);});return mapLib;}
 async function ensureMap(){
   await loadMapLib();if(map)return map;
@@ -201,7 +207,7 @@ async function ensureMap(){
   map.touchZoomRotate.disableRotation();map.addControl(new mapboxgl.NavigationControl({showCompass:false}),'top-right');
   map.on('style.load',()=>{if(lastGeo)applyGeo(lastGeo,false);});
   map.on('error',e=>{const m=String((e&&e.error&&(e.error.message||e.error.status))||'');
-    if(e&&e.sourceId){const st=e.error&&e.error.status;map._srcErr=(map._srcErr||0)+1;if(map._srcErr===1||map._srcErr%20===0)$('#mapMsg').textContent='Some map imagery didn\'t load ('+(st?'error '+st:m.slice(0,80))+'). Your tracks are unaffected.';}if(/\b401\b|Unauthorized/i.test(m)){try{localStorage.removeItem('hl_mbt');}catch(_){}}if(!map._blank&&/style|token|401|403|Unauthorized|Forbidden|Failed to fetch/i.test(m)){map._blank=true;map.setStyle(BLANK);$('#mapMsg').textContent='Map imagery isn\'t loading right now, so only the tracks are shown.';}});
+    if(e&&e.sourceId){const st=e.error&&e.error.status;map._srcErr=(map._srcErr||0)+1;if(map._srcErr===1||map._srcErr%20===0)$('#mapMsg').textContent='Some map imagery didn\'t load ('+(st?'error '+st:m.slice(0,80))+'). Your tracks are unaffected.';}if(/\b401\b|Unauthorized/i.test(m)){try{localStorage.removeItem('hl_mbt');}catch(_){}}if(!map._blank&&!(e&&e.sourceId)&&/style|token|401|403|Unauthorized|Forbidden|Failed to fetch/i.test(m)){map._blank=true;map.setStyle(BLANK);$('#mapMsg').textContent='Map imagery isn\'t loading right now, so only the tracks are shown.';}});
   return map;
 }
 function applyGeo(g,fit){

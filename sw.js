@@ -1,5 +1,5 @@
 // Hunt Log service worker: keeps the app itself on the phone so the field log opens with no signal.
-const VERSION = 'huntlog-v2';
+const VERSION = 'huntlog-v3';
 const SHELL = ['./', './index.html', './app.js', './core.js', './config.js', './vendor/supabase.js',
   './vendor/mapbox-gl.js', './vendor/mapbox-gl.css', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-180.png'];
 self.addEventListener('install', e => {
