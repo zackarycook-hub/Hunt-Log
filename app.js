@@ -200,7 +200,8 @@ async function ensureMap(){
   map=new mapboxgl.Map({container:'map',style:styleFor(st.base),center:[-108.5,42.5],zoom:12,dragRotate:false,pitchWithRotate:false,touchPitch:false});
   map.touchZoomRotate.disableRotation();map.addControl(new mapboxgl.NavigationControl({showCompass:false}),'top-right');
   map.on('style.load',()=>{if(lastGeo)applyGeo(lastGeo,false);});
-  map.on('error',e=>{const m=String((e&&e.error&&(e.error.message||e.error.status))||'');if(/\b401\b|Unauthorized/i.test(m)){try{localStorage.removeItem('hl_mbt');}catch(_){}}if(!map._blank&&/style|token|401|403|Unauthorized|Forbidden|Failed to fetch/i.test(m)){map._blank=true;map.setStyle(BLANK);$('#mapMsg').textContent='Map imagery isn\'t loading right now, so only the tracks are shown.';}});
+  map.on('error',e=>{const m=String((e&&e.error&&(e.error.message||e.error.status))||'');
+    if(e&&e.sourceId){const st=e.error&&e.error.status;map._srcErr=(map._srcErr||0)+1;if(map._srcErr===1||map._srcErr%20===0)$('#mapMsg').textContent='Some map imagery didn\'t load ('+(st?'error '+st:m.slice(0,80))+'). Your tracks are unaffected.';}if(/\b401\b|Unauthorized/i.test(m)){try{localStorage.removeItem('hl_mbt');}catch(_){}}if(!map._blank&&/style|token|401|403|Unauthorized|Forbidden|Failed to fetch/i.test(m)){map._blank=true;map.setStyle(BLANK);$('#mapMsg').textContent='Map imagery isn\'t loading right now, so only the tracks are shown.';}});
   return map;
 }
 function applyGeo(g,fit){
@@ -241,7 +242,7 @@ async function drawMap(h,tracks,A){
   const bb=bbox(tracks);
   geoCtx={h,tracks,hName};
   const g={trk,cells,cands:FC(cands),evs:FC(evs),start:FC([PT(tracks[0].lo[0],tracks[0].la[0])]),dots:FC([]),hl:FC([]),bounds:[[bb.w,bb.s],[bb.e,bb.n]]};
-  $('#legend').innerHTML=tracks.map(t=>`<span><i style="background:${t.name===hName?'#111':esc(dogCol(t.name))}"></i>${esc(t.name===hName?'You':t.name)}</span>`).join('');
+  $('#legend').innerHTML=tracks.map(t=>`<span><i style="background:${t.name===hName?'repeating-linear-gradient(90deg,#fff 0 5px,#111 5px 8px)':esc(dogCol(t.name))}"></i>${esc(t.name===hName?'You':t.name)}</span>`).join('');
   const fresh=mapHunt!==h.id;mapHunt=h.id;
   try{await ensureMap();}catch(e){$('#mapMsg').textContent=e.message==='no map key'?'The map needs a connection the first time it opens. Reopen this hunt once you have signal.':'The map couldn\'t load. Check your connection and reopen this hunt.';return;}
   map.resize();
